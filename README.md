@@ -10,7 +10,7 @@ A 3D browser game where you control a black hole that starts small in a park and
 
 ## How to play
 
-- Move with the mouse, your finger, or the WASD / arrow keys.
+- Move with the mouse or your finger.
 - Anything smaller than your hole falls into it.
 - Green items on the minimap are the ones you can eat now.
 - Swallow everything to win.
