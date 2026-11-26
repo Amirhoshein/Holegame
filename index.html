@@ -36,8 +36,8 @@ button{font:inherit;font-size:20px;font-weight:bold;padding:12px 38px;border:0;b
     .summary-box strong{font-size:1rem;font-weight:800}
     .btn-stack{display:flex;flex-direction:column;gap:10px}
     .btn-stack button{width:100%;font-size:16px;padding:12px 18px}
-#stick{position:fixed;width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.38);pointer-events:none;display:none;z-index:30;box-sizing:border-box}
-#stick i{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:rgba(124,252,154,.72);box-shadow:0 0 14px rgba(0,0,0,.35)}
+#stick{position:fixed;width:100px;height:100px;margin:-50px 0 0 -50px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.38);pointer-events:none;display:none;z-index:30;box-sizing:border-box}
+#stick i{position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:rgba(124,252,154,.72);box-shadow:0 0 14px rgba(0,0,0,.35)}
 #pct{position:fixed;left:92px;bottom:calc(232px + env(safe-area-inset-bottom,0px));background:rgba(10,20,15,.28);color:rgba(190,255,205,.9);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:bold;line-height:1.5;pointer-events:none;z-index:5}
 #fps{position:fixed;left:10px;bottom:calc(232px + env(safe-area-inset-bottom,0px));background:rgba(10,20,15,.28);color:rgba(190,255,205,.9);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:bold;line-height:1.5;pointer-events:none;z-index:5}
 #nx .rd{color:#ff4d4d;font-weight:bold}
@@ -1055,12 +1055,13 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(k.sta
 });
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 // ---------- ورودی: استیک (لمس و موس نگه‌داشته)؛ موس بدون کلیک هم دنبال‌کنه مثل قبل
-const stickEl=$('stick'),knobEl=stickEl.firstElementChild,STICK_R=70;
+const stickEl=$('stick'),knobEl=stickEl.firstElementChild,STICK_R=50;
 let stickPid=null;
+function followStick(){const dx=ptr.x-ptr.ax,dy=ptr.y-ptr.ay,l=Math.hypot(dx,dy);if(l>STICK_R){const k=(l-STICK_R)/l;ptr.ax+=dx*k;ptr.ay+=dy*k;stickEl.style.left=ptr.ax+'px';stickEl.style.top=ptr.ay+'px'}}
 function stickKnob(){const dx=ptr.x-ptr.ax,dy=ptr.y-ptr.ay,l=Math.hypot(dx,dy),sc=l>STICK_R?STICK_R/l:1;knobEl.style.transform=`translate(${dx*sc}px,${dy*sc}px)`}
 function stickEnd(e){if(e.pointerId!==stickPid)return;ptr.stick=false;stickPid=null;stickEl.style.display='none';if(e.pointerType!='mouse')ptr.on=false}
 addEventListener('pointermove',e=>{
- if(e.pointerType=='mouse'||e.pointerId===stickPid){ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=true;if(ptr.stick)stickKnob()}
+ if(e.pointerType=='mouse'||e.pointerId===stickPid){ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=true;if(ptr.stick){followStick();stickKnob()}}
 });
 addEventListener('pointerdown',e=>{
  if(!run||won||stickPid!==null||(e.target.closest&&e.target.closest('button')))return;
