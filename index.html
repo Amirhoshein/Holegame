@@ -42,7 +42,19 @@ button{font:inherit;font-size:20px;font-weight:bold;padding:12px 38px;border:0;b
 #fps{position:fixed;left:10px;bottom:calc(232px + env(safe-area-inset-bottom,0px));background:rgba(10,20,15,.28);color:rgba(190,255,205,.9);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:bold;line-height:1.5;pointer-events:none;z-index:5}
 #nx .rd{color:#ff4d4d;font-weight:bold}
 #nx .cnt{font-size:1.5em}
-  </style>
+  
+/* ---- mobile tweaks: smaller minimap, higher toast, compact HUD ---- */
+@media (pointer:coarse),(max-width:700px){
+ #hud{padding:7px 10px;top:calc(6px + env(safe-area-inset-top,0px));left:6px;right:6px}
+ .row{font-size:12px}
+ #nx{font-size:11px}
+ .bar{margin:5px 0 4px;height:6px}
+ #m{width:120px;height:120px;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));border-radius:10px;border-width:1px}
+ #fps{left:8px;bottom:calc(134px + env(safe-area-inset-bottom,0px))}
+ #pct{left:64px;bottom:calc(134px + env(safe-area-inset-bottom,0px))}
+ #toast{top:17%;font-size:18px}
+}
+</style>
 </head>
 <body>
 <canvas id="c"></canvas>
