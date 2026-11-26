@@ -1,4 +1,5 @@
 # Hole Game
+<img width="1200" height="600" alt="hole-game-banner" src="https://github.com/user-attachments/assets/682ec1e4-876e-4929-a7b6-5531d13fd066" />
 
 A 3D browser game where you control a black hole that starts small in a park and grows until it swallows the entire city, from flower pots to stadiums and palaces.
 
