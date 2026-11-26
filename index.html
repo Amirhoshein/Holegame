@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hole Game</title>
+<style>
+:root{--bg:#9ad0ee;--fg:#fff;--pn:rgba(10,20,15,.74);--ac:#7CFC9A;color-scheme:dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#9ad0ee}}
+:root[data-theme="dark"]{--bg:#9ad0ee}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:Tahoma,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;pointer-events:none;max-width:520px;margin:auto;background:var(--pn);border-radius:14px;padding:10px 14px}
+.row{display:flex;justify-content:space-between;font-size:15px;font-weight:bold}
+.bar{height:9px;background:#ffffff26;border-radius:6px;margin:8px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ac)}
+#nx{font-size:13px;opacity:.9}
+#m{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:220px;height:220px;border-radius:12px;border:2px solid #ffffff55;background:#000a}
+#toast{position:fixed;top:30%;left:0;right:0;text-align:center;font-size:22px;font-weight:bold;pointer-events:none;opacity:0;transition:opacity .4s;text-shadow:0 2px 8px #000}
+.pop{position:fixed;left:0;top:0;pointer-events:none;color:#7CFC9A;font-weight:bold;font-size:20px;text-shadow:0 2px 4px #000}
+#ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000b;text-align:center;padding:24px}
+#ov h1{margin:0;font-size:34px}#ov p{margin:0;max-width:420px;line-height:1.9;opacity:.92}
+button{font:inherit;font-size:20px;font-weight:bold;padding:12px 38px;border:0;border-radius:30px;background:var(--ac);color:#062;cursor:pointer}
+
+    .overlay{position:fixed;inset:0;z-index:60;background:rgba(7,10,16,.64);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:18px;transition:opacity .25s ease}
+    .overlay.hidden{opacity:0;pointer-events:none}
+    .modal-card{width:100%;max-width:465px;background:rgba(13,19,30,.95);border:1px solid rgba(255,255,255,.14);border-radius:24px;padding:26px 24px;box-shadow:0 28px 64px rgba(0,0,0,.58);text-align:center;color:#fff}
+    .hole-emblem{width:76px;height:76px;margin:0 auto 14px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#000 38%,#fb923c 54%,#f59e0b 66%,rgba(124,58,237,.35) 84%,transparent 100%);box-shadow:0 0 38px rgba(249,115,22,.52),inset 0 0 14px #000;position:relative}
+    .hole-emblem::after{content:'';position:absolute;inset:16px;border-radius:50%;background:#000;box-shadow:0 0 12px 2px rgba(255,247,237,.92)}
+    .modal-title{font-size:1.65rem;font-weight:900;margin:0 0 8px}
+    .modal-sub{font-size:.9rem;line-height:1.75;color:#cbd5e1;margin:0 0 18px}
+    .summary-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+    .summary-box{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:10px 6px}
+    .summary-box small{display:block;font-size:.7rem;color:#94a3b8;margin-bottom:4px}
+    .summary-box strong{font-size:1rem;font-weight:800}
+    .btn-stack{display:flex;flex-direction:column;gap:10px}
+    .btn-stack button{width:100%;font-size:16px;padding:12px 18px}
+#stick{position:fixed;width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.38);pointer-events:none;display:none;z-index:30;box-sizing:border-box}
+#stick i{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:rgba(124,252,154,.72);box-shadow:0 0 14px rgba(0,0,0,.35)}
+#pct{position:fixed;left:92px;bottom:calc(232px + env(safe-area-inset-bottom,0px));background:rgba(10,20,15,.28);color:rgba(190,255,205,.9);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:bold;line-height:1.5;pointer-events:none;z-index:5}
+#fps{position:fixed;left:10px;bottom:calc(232px + env(safe-area-inset-bottom,0px));background:rgba(10,20,15,.28);color:rgba(190,255,205,.9);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:bold;line-height:1.5;pointer-events:none;z-index:5}
+#nx .rd{color:#ff4d4d;font-weight:bold}
+#nx .cnt{font-size:1.5em}
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="row"><span id="sz"></span><span id="sc"></span><span id="tm"></span></div><div class="bar"><i id="pb"></i></div><div id="nx"></div></div>
+<canvas id="m" width="220" height="220"></canvas>
+<div id="fps">FPS : --</div>
+<div id="pct">0.000%</div>
+<div id="toast"></div>
+<div id="stick"><i></i></div>
+<div id="ov"><h1 id="ot">🕳️ Hole Game</h1><p id="op">Start in the middle of a park full of fountains and trees. You swallow flower pots and trash cans, grow bigger, then eat cars, houses and factories, and finally stadiums! Palaces are there too, if you can swallow them!<br>🖱️ Mouse or finger: move — keyboard: WASD / arrow keys<br>Anything smaller than the hole falls into it. The minimap shows things you can eat in green.</p><button id="go">Start</button></div>
+<div class="overlay hidden" id="win"><div class="modal-card"><div class="hole-emblem"></div><h2 class="modal-title" id="wT">The metropolis is swallowed!</h2><p class="modal-sub" id="wS">You started from a tiny black hole in a park, and now every neighborhood, factory, stadium and tower in the city has fallen into your event horizon!</p><div class="summary-stats"><div class="summary-box"><small>Final score</small><strong id="wScore">0</strong></div><div class="summary-box"><small>Items swallowed</small><strong id="wEaten">0</strong></div><div class="summary-box"><small>Time</small><strong id="wTime">0:00</strong></div></div><div class="btn-stack"><button id="wKeep">Keep exploring</button><button id="wNew">New game</button></div></div></div>
+
+<script>
+// لودر three.js: اول cdnjs، بعد jsDelivr و unpkg (اگه یکی در دسترس نبود یا فیلتر بود، بعدی امتحان می‌شه)
+(function(){
+ const srcs=[
+  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+  'https://unpkg.com/three@0.128.0/build/three.min.js'
+ ];
+ let i=0;
+ const op=document.getElementById('op');
+ function next(){
+  if(window.THREE){op.innerHTML='';boot();return}
+  if(i>=srcs.length){op.textContent='The 3D library failed to load. Check your internet connection or VPN, then reload the page.';return}
+  const s=document.createElement('script');
+  s.src=srcs[i++];s.onload=next;s.onerror=next;
+  document.head.appendChild(s);
+ }
+ op.textContent='Loading...';
+ next();
+})();
+</script>
+<script>
+function boot(){
+// ---------- ثابت‌های نقشه و شهر
+const W=48000,P=1200,RW=240,BS=P-RW,NB=W/P;     // نقشه، فاصله‌ی بلوک‌ها، عرض خیابون، اندازه‌ی بلوک، تعداد بلوک در هر محور
+const SC=W/24000;                      // ضریب مقیاس نسبت به نقشه‌ی اصلی
+const MOBILE=/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches;
+const CX=6120,CZ=6120;
+const START_BX=NB/2-1,START_BY=NB/2-1;                   // پارک شروع (بلوک وسط شهر)                          // شروع: وسط شهر (تقاطع خیابون‌ها)
+const G=.1,R0=30,$=id=>document.getElementById(id);
+const WT0=$('wT').textContent,WS0=$('wS').textContent;
+// اندازه‌ی هر نوع شی (واحد: scale). ایندکس ۱۴ استادیوم (برای بردن) و ۱۵ کاخ (اختیاری، خیلی بزرگ)
+const SZ=[10,13,12,11,18,30,38,56,76,104,150,210,290,390,520,600,26];
+const E=['🪴','🗑️','🚧','🚶','🪑','🌳','🚗','🚌','🏠','🏪','🏢','🏭','🏬','🗼','🏟️','🏛️','⛲'];
+const N=['flower pot','trash can','barrier','person','bench','tree','car','bus','house','shop','building','factory','mall','tower','stadium','palace','fountain'];
+const CARS=[0xe74c3c,0x3498db,0xf1c40f,0xecf0f1,0x2ecc71,0x9b59b6,0xe67e22,0x34495e];
+// ورودی‌های ثابت: ورزشگاه‌ها و کاخ‌ها (گوشه‌های دور نقشه)
+const FIXED=[[14,3840,20640],[14,20640,3840],[14,20640,20640],[15,1440,13440],[15,23040,11040]].map(([t,x,y])=>[t,x*SC,y*SC]);
+// اشیای کوچیک‌تر که توی هر بلوک پخش می‌شن (نوع، تعداد)
+const EXTRA={down:[[3,3],[1,2],[0,2],[4,1],[2,2]],mix:[[3,2],[1,1],[0,2],[4,1]],res:[[0,2],[1,1],[4,1]],park:[[3,4],[1,2],[0,2]],mall:[[3,2],[1,2]],ind:[[1,2],[2,2]]};
+
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const yaw=()=>Math.floor(Math.random()*4)*Math.PI/2;
+const keys={},ptr={x:0,y:0,on:false,stick:false,ax:0,ay:0};
+const dirtyT=new Set();let bl=[],frameN=0,lastNx='',celebT=0,celebrated=false,celebAcc=0;
+let movers=[],objs=[],fall=[],pops=[],inst=[],cnt=[],grid=new Map(),blocks=[],totalM=0;
+let h,eaten=0,score=0,time=0,u,run=false,won=false,tt=0,ck=365;
+
+// ---------- three setup
+const ren=new THREE.WebGLRenderer({canvas:$('c'),antialias:!MOBILE});
+ren.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.25:1.5));
+const scene=new THREE.Scene(),SKY=0x9ad0ee;
+scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,800,3000);
+const cam=new THREE.PerspectiveCamera(50,1,10,60000);
+scene.add(new THREE.HemisphereLight(0xffffff,0x667766,.9));
+const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(1,2,.6);scene.add(sun);
+function rs(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',rs);rs();
+
+// ---------- زمین: یک بوم بزرگ که شهر رو نشون می‌ده (خیابون، پیاده‌رو، پارک، پارکینگ)
+const GS=Math.min(MOBILE?4096:6144,ren.capabilities.maxTextureSize),gcv=document.createElement('canvas');gcv.width=gcv.height=GS;const gctx=gcv.getContext('2d');
+const gTex=new THREE.CanvasTexture(gcv);gTex.anisotropy=Math.min(4,ren.capabilities.getMaxAnisotropy());
+scene.add(new THREE.Mesh(new THREE.PlaneGeometry(W,W).rotateX(-Math.PI/2).translate(W/2,0,W/2),new THREE.MeshLambertMaterial({map:gTex})));
+{const under=new THREE.Mesh(new THREE.PlaneGeometry(60000,60000).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:SKY}));under.position.y=-2;scene.add(under)}
+// مرز واضح دور نقشه: دیوار کوتاه خاکستری با کلاهک سفید
+{const WH=110,T=150,wm=new THREE.MeshLambertMaterial({color:0x9ca3af}),cm=new THREE.MeshLambertMaterial({color:0xf59e0b});
+ const sides=[[W/2,-T/2,W+2*T,T],[W/2,W+T/2,W+2*T,T],[-T/2,W/2,T,W],[W+T/2,W/2,T,W]];
+ for(const [x,z,sx,sz] of sides){
+  const b=new THREE.Mesh(new THREE.BoxGeometry(sx,WH,sz),wm);b.position.set(x,WH/2,z);scene.add(b);
+  const c=new THREE.Mesh(new THREE.BoxGeometry(sx+10,12,sz+10),cm);c.position.set(x,WH+6,z);scene.add(c);
+ }}
+
+// ---------- چاله
+// ---------- سیاهچاله: ظاهر و انیمیشن از نسخه‌ی مرجع + افکت‌های ضربه
+let pulse=0,bump=0,shakeT=0,shakeM=0,eatenN=0,victoryShown=false;
+const faD=v=>String(v);
+function hcanvas(size,fn){const c=document.createElement('canvas');c.width=c.height=size;fn(c.getContext('2d'),size);return new THREE.CanvasTexture(c)}
+const holeTex={
+ disk:hcanvas(512,(g,s)=>{
+  const cx=s*.5,cy=s*.5;g.clearRect(0,0,s,s);
+  const base=g.createRadialGradient(cx,cy,s*.22,cx,cy,s*.5);
+  base.addColorStop(0,'rgba(0,0,0,0)');base.addColorStop(.14,'rgba(255,250,230,.98)');
+  base.addColorStop(.24,'rgba(251,146,60,.9)');base.addColorStop(.45,'rgba(234,88,12,.56)');
+  base.addColorStop(.68,'rgba(139,92,246,.3)');base.addColorStop(1,'rgba(15,23,42,0)');
+  g.fillStyle=base;g.fillRect(0,0,s,s);
+  g.save();g.translate(cx,cy);
+  for(let i=0;i<52;i++){
+   const startAng=i/52*Math.PI*2,r0=s*(.25+(i%7)*.028),span=.7+(i%5)*.22;
+   g.beginPath();
+   g.strokeStyle=i%3===0?'rgba(255,240,220,.48)':i%3===1?'rgba(249,115,22,.45)':'rgba(167,139,250,.34)';
+   g.lineWidth=2+(i%4)*1.4;
+   for(let t=0;t<=16;t++){const fr=t/16,ang=startAng+fr*span,rad=r0+fr*s*.065,px=Math.cos(ang)*rad,py=Math.sin(ang)*rad;if(t===0)g.moveTo(px,py);else g.lineTo(px,py)}
+   g.stroke();
+  }
+  g.restore();
+ }),
+ well:hcanvas(256,(g,s)=>{
+  const cx=s*.5,cy=s*.5;const grad=g.createRadialGradient(cx,cy,s*.26,cx,cy,s*.5);
+  grad.addColorStop(0,'rgba(2,4,10,.94)');grad.addColorStop(.55,'rgba(9,13,28,.48)');grad.addColorStop(1,'rgba(9,13,28,0)');
+  g.fillStyle=grad;g.fillRect(0,0,s,s);
+ })
+};
+// گروه سیاهچاله: همه‌ی اجزا در فضای واحد ساخته می‌شن و کل گروه با شعاع چاله scale می‌شه
+const holeGroup=new THREE.Group();scene.add(holeGroup);
+const holeLight=new THREE.PointLight(0xfb923c,.6,0,0);scene.add(holeLight);
+const bhWell=new THREE.Mesh(new THREE.CircleGeometry(1.75,64),new THREE.MeshBasicMaterial({map:holeTex.well,transparent:true,depthWrite:false}));
+bhWell.rotation.x=-Math.PI/2;bhWell.position.y=.052;holeGroup.add(bhWell);
+const bhCore=new THREE.Mesh(new THREE.CircleGeometry(.95,64),new THREE.MeshBasicMaterial({color:0}));
+bhCore.rotation.x=-Math.PI/2;bhCore.position.y=.068;holeGroup.add(bhCore);
+const bhRingMat=new THREE.MeshBasicMaterial({color:0xfff7ed,transparent:true,opacity:.94,blending:THREE.AdditiveBlending,depthWrite:false});
+const bhRing=new THREE.Mesh(new THREE.RingGeometry(.94,1.03,64),bhRingMat);
+bhRing.rotation.x=-Math.PI/2;bhRing.position.y=.078;holeGroup.add(bhRing);
+const diskMat1=new THREE.MeshBasicMaterial({map:holeTex.disk,transparent:true,opacity:.94,blending:THREE.AdditiveBlending,depthWrite:false});
+const disk1=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),diskMat1);disk1.rotation.x=-Math.PI/2;disk1.position.y=.074;holeGroup.add(disk1);
+const diskMat2=new THREE.MeshBasicMaterial({map:holeTex.disk,color:0xc084fc,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false});
+const disk2=new THREE.Mesh(new THREE.PlaneGeometry(3.05,3.05),diskMat2);disk2.rotation.x=-Math.PI/2;disk2.position.y=.096;holeGroup.add(disk2);
+const bhSparks=[];const sparkGeo=new THREE.SphereGeometry(.045,6,6);
+const sparkMats=[0xfef08a,0xf97316,0x38bdf8].map(c=>new THREE.MeshBasicMaterial({color:c}));
+for(let i=0;i<28;i++){const m=new THREE.Mesh(sparkGeo,sparkMats[i%3]);holeGroup.add(m);
+ bhSparks.push({mesh:m,angle:i/28*Math.PI*2,dist:1.02+(i%7)*.11,speed:2.3+(i%5)*.55,yOff:.1+(i%4)*.045})}
+
+// ذرات پرتاب‌شده (pool) برای ضربه‌ی لحظه‌ی بلعیدن
+const pGeo=new THREE.SphereGeometry(1,6,5);const particles=[];
+for(let i=0;i<90;i++){const m=new THREE.Mesh(pGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:1}));m.visible=false;scene.add(m);
+ particles.push({m,v:new THREE.Vector3(),life:0,max:1,size:1,active:false})}
+// حلقه‌های شوک روی زمین (pool)
+const ringGeo=new THREE.RingGeometry(.84,1,48);const rings=[];
+for(let i=0;i<10;i++){const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xfbbf24,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+ m.rotation.x=-Math.PI/2;m.visible=false;scene.add(m);rings.push({m,active:false,t:0,dur:.5,r0:1,r1:3})}
+
+// فلش صفحه برای ضربه‌های بزرگ
+const flashEl=document.createElement('div');
+flashEl.style.cssText='position:fixed;inset:0;pointer-events:none;opacity:0;z-index:5;background:radial-gradient(circle,rgba(255,244,214,.6),rgba(251,146,60,.18) 60%,transparent)';
+document.body.appendChild(flashEl);
+function flashScreen(a){flashEl.style.transition='none';flashEl.style.opacity=String(a);requestAnimationFrame(()=>{flashEl.style.transition='opacity .45s ease-out';flashEl.style.opacity='0'})}
+
+function spawnBurst(x,z,col,size){
+ const n=Math.min(26,6+Math.round(size*.35));
+ for(let i=0;i<n;i++){
+  const p=particles.find(q=>!q.active);if(!p)break;
+  p.active=true;p.max=p.life=rnd(.45,.9);p.size=rnd(.8,2)*Math.max(1,Math.sqrt(size)*.35);
+  const a=rnd(0,Math.PI*2),sp=rnd(40,140)*(1+Math.sqrt(size)*.08);
+  p.m.position.set(x,1,z);p.v.set(Math.cos(a)*sp,rnd(60,160),Math.sin(a)*sp);
+  p.m.material.color.setHex(i%3===0?0xffffff:col);p.m.material.opacity=1;p.m.scale.setScalar(p.size);p.m.visible=true;
+ }
+}
+function spawnRing(x,z,r0,r1,col,dur){
+ const r=rings.find(q=>!q.active);if(!r)return;
+ r.active=true;r.t=0;r.dur=dur;r.r0=r0;r.r1=r1;r.m.material.color.setHex(col);r.m.position.set(x,.6,z);r.m.visible=true;
+}
+// ضربه‌ی لحظه‌ی بلعیدن: لرزش دوربین، پرتاب ذره، حلقه‌ی شوک و نبض سیاهچاله
+function impact(o){
+ const s=o.s;
+ bump=Math.min(1,bump+.3+Math.min(.5,s/300));
+ shakeT=.22+Math.min(.25,s/800);shakeM=Math.min(14,1+s*.05);
+ spawnBurst(o.x,o.y,o.col,s);
+ spawnRing(h.x,h.y,h.dr,h.dr*(1.5+Math.min(2,s/200)),s>=100?0xf59e0b:0x38bdf8,.42+Math.min(.25,s/800));
+ if(s>=150)flashScreen(.22);
+}
+function updateHole(dt){
+ pulse=Math.max(0,pulse-dt*2.4);bump=Math.max(0,bump-dt*4.5);shakeT=Math.max(0,shakeT-dt);
+ const k=h.dr;
+ holeGroup.position.set(h.x,0,h.y);
+ holeGroup.scale.setScalar(k*(1+bump*.16));
+ holeLight.position.set(h.x,k*.4,h.y);holeLight.intensity=.6+pulse*.9+bump*.5;holeLight.distance=k*5;
+ const spin=1+pulse*2.8;
+ disk1.rotation.z-=dt*1.2*spin;disk2.rotation.z+=dt*.75*spin;
+ const dsc=1+pulse*.09;disk1.scale.set(dsc,dsc,1);
+ diskMat1.opacity=.86+pulse*.14;
+ bhRingMat.opacity=.86+Math.sin(time*8)*.08+pulse*.12;
+ for(const sp of bhSparks){
+  sp.angle+=sp.speed*spin*dt;sp.dist-=dt*(.38+pulse*.45);if(sp.dist<.88)sp.dist=1.65;
+  sp.mesh.position.set(Math.cos(sp.angle)*sp.dist,sp.yOff,Math.sin(sp.angle)*sp.dist);
+ }
+ for(const p of particles){
+  if(!p.active)continue;
+  p.life-=dt;if(p.life<=0){p.active=false;p.m.visible=false;continue}
+  p.v.y-=260*dt;p.m.position.addScaledVector(p.v,dt);
+  const a=p.life/p.max;p.m.scale.setScalar(p.size*(.3+.7*a));p.m.material.opacity=a;
+ }
+ for(const r of rings){
+  if(!r.active)continue;
+  r.t+=dt;const q=r.t/r.dur;
+  if(q>=1){r.active=false;r.m.visible=false;continue}
+  const rad=r.r0+(r.r1-r.r0)*(1-Math.pow(1-q,3));
+  r.m.scale.set(rad,rad,1);r.m.material.opacity=1-q;
+ }
+}
+
+// ---------- بافت‌های پروسیجوری و متریال
+const hx=c=>'#'+c.toString(16).padStart(6,'0');
+const sh=(c,f)=>{const r=Math.min(255,((c>>16)&255)*f),g=Math.min(255,((c>>8)&255)*f),b=Math.min(255,(c&255)*f);return `rgb(${r|0},${g|0},${b|0})`};
+function drawTex(k,c){
+ const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');
+ x.fillStyle=hx(c);x.fillRect(0,0,128,128);
+ switch(k){
+ case 'facade': // ردیف پنجره‌ی ساختمون
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+   x.fillStyle='rgba(0,0,0,.25)';x.fillRect(i*32+3,j*32+4,26,27);
+   x.fillStyle=Math.random()<.2?'#ffe39a':'#56708c';x.fillRect(i*32+5,j*32+5,22,24);
+   x.fillStyle='rgba(255,255,255,.35)';x.fillRect(i*32+5,j*32+5,22,4);
+   x.fillStyle='rgba(0,0,0,.2)';x.fillRect(i*32+3,j*32+27,26,4);
+  }
+  break;
+ case 'glass':{ // شیشه با قاب آلومینیومی
+  const gr=x.createLinearGradient(0,0,0,128);gr.addColorStop(0,'#cdeeff');gr.addColorStop(.5,'#5aa6cc');gr.addColorStop(1,'#1f5874');
+  x.fillStyle=gr;x.fillRect(0,0,128,128);
+  x.fillStyle=hx(c);for(let i=0;i<128;i+=32)x.fillRect(i,0,4,128);
+  x.fillRect(0,0,128,4);x.fillRect(0,62,128,3);
+  x.fillStyle='rgba(255,255,255,.22)';x.fillRect(10,6,8,50);x.fillRect(74,6,5,50);
+  break}
+ case 'vribs': // شیار عمودی (ورق فلزی/سطل)
+  for(let i=0;i<128;i+=16){x.fillStyle=sh(c,.7);x.fillRect(i,0,5,128);x.fillStyle='rgba(255,255,255,.25)';x.fillRect(i+5,0,3,128)}
+  break;
+ case 'hbands': // نوار قرمز/سفید (مخروط راه‌بندان، برج)
+  x.fillStyle='#ffffff';x.fillRect(0,0,128,128);
+  for(let j=0;j<128;j+=32){x.fillStyle=hx(c);x.fillRect(0,j,128,16)}
+  break;
+ case 'bark': // پوست درخت
+  for(let i=0;i<30;i++){x.fillStyle=sh(c,.5+Math.random()*.5);x.fillRect(Math.random()*128,0,2+Math.random()*3,128)}
+  break;
+ case 'bus': // نوار پنجره‌ی اتوبوس
+  x.fillStyle='#2c3e50';x.fillRect(0,18,128,56);
+  x.fillStyle='#8fcbeb';for(let i=0;i<4;i++)x.fillRect(i*32+3,22,26,44);
+  x.fillStyle='#1e2b38';for(let i=0;i<4;i++)x.fillRect(i*32+29,18,3,56);
+  break;
+ case 'seats': { // صندلی‌های رنگی استادیوم
+  const cs=['#e74c3c','#3498db','#f1c40f','#ecf0f1','#2ecc71'];
+  x.fillStyle='#3a4450';x.fillRect(0,0,128,128);
+  for(let r=0;r<8;r++)for(let i=0;i<16;i++){x.fillStyle=cs[(i*7+r*3)%5];x.fillRect(i*8+1,r*16+3,6,10)}
+  break}
+ case 'awn': // سایبون راه‌راه
+  x.fillStyle='#ffffff';for(let i=0;i<128;i+=32)x.fillRect(i,0,16,128);
+  break;
+ case 'wood': // تخته‌ی چوب
+  for(let j=0;j<128;j+=16){x.fillStyle=sh(c,.7);x.fillRect(0,j,128,2);x.fillStyle=sh(c,1.08);x.fillRect(0,j+2,128,3)}
+  break;
+ }
+ return cv;
+}
+const TC={};
+function M(k,c,rx=1,ry=1,side=THREE.FrontSide){
+ const key=[k,c,rx,ry,side].join('|');
+ if(TC[key])return TC[key];
+ let m;
+ if(k==='plain')m=new THREE.MeshLambertMaterial({color:c,side});
+ else{const t=new THREE.CanvasTexture(drawTex(k,c));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;m=new THREE.MeshLambertMaterial({map:t,side})}
+ return TC[key]=m;
+}
+// بدنه‌ی ماشین: رنگ هر نمونه با instanceColor جدا می‌شه
+const PAINT=new THREE.MeshLambertMaterial({color:0xffffff});
+const paintCache={};
+const paintMat=c=>paintCache[c]||(paintCache[c]=new THREE.MeshLambertMaterial({color:c}));
+
+// ---------- هندسه‌ی پایه (واحد: نیم‌اندازه ۱ که با scale شی ضرب می‌شه)
+const BX=()=>new THREE.BoxGeometry(1,1,1);
+const CY=(rt,rb,n=16,open=false)=>new THREE.CylinderGeometry(rt,rb,1,n,1,open);
+const PYR=()=>new THREE.CylinderGeometry(0,1,1,4);
+const SPH=(n=12)=>new THREE.SphereGeometry(1,n,8);
+const ICO=()=>new THREE.IcosahedronGeometry(1,0);
+const TOR=(tube=.08,n=24)=>new THREE.TorusGeometry(1,tube,8,n);
+// باریک‌کردن راس‌های بالایی (کابین ماشین)
+const tapX=(g,k)=>{const p=g.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)>0)p.setX(i,p.getX(i)*k);return g};
+
+// قطعات هر قالب: هر قطعه هندسه‌ی بیک‌شده‌ی خودش رو داره
+const TP=SZ.map(()=>[]);
+function PART(t,geo,mat,px=0,py=0,pz=0,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){
+ const m=new THREE.Matrix4().compose(new THREE.Vector3(px,py,pz),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)),new THREE.Vector3(sx,sy,sz));
+ geo.applyMatrix4(m);TP[t].push({geo,mat});
+}
+
+// ---------- ساخت قالب‌ها
+{ // 0 گلدون
+ const clay=M('plain',0xc0643c,1,1,THREE.DoubleSide),rim=M('plain',0xd9784a),soil=M('plain',0x3b2415),stem=M('plain',0x3f6b2a),
+ leaf1=M('plain',0x3c9a3c),leaf2=M('plain',0x52b85a),leaf3=M('plain',0x2f8f3a);
+ const pts=[[0,0],[.6,0],[.8,.5],[.95,1],[1.05,1.2],[.9,1.2],[.82,.95],[0,.95]].map(([x,y])=>new THREE.Vector2(x,y));
+ PART(0,new THREE.LatheGeometry(pts,24),clay);
+ PART(0,CY(.8,.8,20),soil,0,.96,0,1,.06,1);
+ PART(0,TOR(.06,24),rim,0,1.1,0,.98,.98,.98,Math.PI/2);
+ PART(0,CY(.035,.035,6),stem,0,1.5,0,1,1.2,1);
+ PART(0,ICO(),leaf1,0,1.75,0,.6,.7,.6);
+ PART(0,ICO(),leaf2,-.5,1.95,.1,.5,.45,.45);
+ PART(0,ICO(),leaf3,.45,2.05,-.1,.5,.5,.5);
+ PART(0,ICO(),leaf2,.05,2.35,.25,.42,.42,.42);
+}
+{ // 1 سطل زباله
+ const body=M('vribs',0x6b7a6e,2,1),lidm=M('plain',0x3a4350),band=M('plain',0x2e7d4f,1,1,THREE.DoubleSide),rim=M('plain',0x4b5563),handle=M('plain',0x222222);
+ PART(1,CY(.85,.7,20),body,0,1,0,1,2,1);
+ PART(1,CY(.88,.88,20,true),band,0,1.1,0,1,.3,1);
+ PART(1,TOR(.07,24),rim,0,2,0,.87,.87,.87,Math.PI/2);
+ PART(1,CY(.9,.9,20),lidm,0,2.07,0,1,.12,1);
+ PART(1,BX(),handle,0,2.2,0,.5,.08,.25);
+}
+{ // 2 مانع (مخروط راه‌بندان)
+ const cone=M('hbands',0xff6a13,1,2),blk=M('plain',0x2b2b2b),base=M('plain',0x3a3a3a);
+ PART(2,BX(),blk,0,.1,0,1.9,.2,1.9);
+ PART(2,BX(),base,0,.22,0,1.6,.06,1.6);
+ PART(2,CY(.12,.85,20),cone,0,1.2,0,1,2,1);
+}
+{ // 3 آدم
+ const shirt=M('plain',0x3b82f6),shirt2=M('plain',0x2563eb),pants=M('plain',0x2c3e6b),
+ skin=M('plain',0xf1c9a5),hair=M('plain',0x3b2a1a),shoe=M('plain',0x222222);
+ PART(3,BX(),pants,-.22,.45,0,.3,.9,.36);
+ PART(3,BX(),pants,.22,.45,0,.3,.9,.36);
+ PART(3,BX(),shoe,-.22,.06,.05,.34,.14,.44);
+ PART(3,BX(),shoe,.22,.06,.05,.34,.14,.44);
+ PART(3,BX(),shirt,0,1.3,0,.85,.95,.5);
+ PART(3,BX(),shirt2,-.62,1.28,0,.22,.85,.24);
+ PART(3,BX(),shirt2,.62,1.28,0,.22,.85,.24);
+ PART(3,SPH(12),skin,0,2.0,0,.3,.32,.3);
+ PART(3,SPH(12),hair,0,2.1,-.02,.32,.2,.32);
+}
+{ // 4 نیمکت
+ const wood=M('wood',0x9a6b3c,1,2),iron=M('plain',0x333a44);
+ PART(4,BX(),wood,0,.7,0,2.2,.14,.8);
+ PART(4,BX(),wood,0,1.2,-.36,2.2,.9,.12);
+ PART(4,BX(),iron,-.9,.35,0,.14,.7,.8);
+ PART(4,BX(),iron,.9,.35,0,.14,.7,.8);
+ PART(4,BX(),iron,-.9,1.2,-.36,.12,.9,.12);
+ PART(4,BX(),iron,.9,1.2,-.36,.12,.9,.12);
+}
+{ // 5 درخت
+ const bark=M('bark',0x6b4423,1,2),g1=M('plain',0x2e8b3a),g2=M('plain',0x3fa34d),g3=M('plain',0x267a33),g4=M('plain',0x47b35a);
+ PART(5,CY(.22,.3,12),bark,0,.9,0,1,1.8,1);
+ PART(5,ICO(),g1,0,2.4,0,1.25,1.05,1.25);
+ PART(5,ICO(),g2,.55,2.0,.35,.8,.7,.8);
+ PART(5,ICO(),g3,-.55,2.1,-.25,.8,.75,.8);
+ PART(5,ICO(),g4,0,3.25,0,.9,.8,.9);
+}
+{ // 6 ماشین
+ const glass=M('plain',0x1f3247),tire=M('plain',0x151515),hub=M('plain',0xc9ced6),
+ lamp=M('plain',0xfff3b0),tail=M('plain',0xd62828),dark=M('plain',0x1d1d1d),grill=M('plain',0x111111);
+ PART(6,BX(),PAINT,0,.5,0,2.2,.55,1);                    // بدنه
+ PART(6,BX(),dark,0,.2,0,2.22,.12,1.02);                 // دامن تیره‌ی زیر بدنه
+ PART(6,tapX(BX(),.62),glass,0,1.1,0,1.2,.6,.92);        // کابین شیشه‌ای (بالا باریک‌تر)
+ PART(6,BX(),PAINT,0,1.44,0,.74,.06,.86);                // سقف
+ PART(6,BX(),grill,1.11,.45,0,.03,.22,.6);               // گریل جلو
+ for(const x of[-.7,.7])for(const z of[-.5,.5]){
+  PART(6,CY(1,1,16),tire,x,.3,z,.3,.26,.3,Math.PI/2,0,0);
+  PART(6,CY(1,1,12),hub,x,.3,z,.16,.28,.16,Math.PI/2,0,0);
+ }
+ for(const z of[-.32,.32]){
+  PART(6,BX(),lamp,1.105,.55,z,.03,.12,.22);            // چراغ جلو
+  PART(6,BX(),tail,-1.105,.55,z,.03,.12,.22);           // چراغ عقب
+ }
+ PART(6,BX(),dark,1.12,.22,0,.06,.1,1);                  // سپر جلو
+ PART(6,BX(),dark,-1.12,.22,0,.06,.1,1);                 // سپر عقب
+}
+{ // 7 اتوبوس
+ const body=M('bus',0xf2c230,1,1),dark=M('plain',0x2a2a2a),glass=M('plain',0x2a3f55),
+ roofm=M('plain',0x9aa0a6),tire=M('plain',0x181818),lamp=M('plain',0xfff7d6),hub=M('plain',0xc9ced6);
+ PART(7,BX(),body,0,.8,0,2.4,1.2,1.1);
+ PART(7,BX(),dark,0,.2,0,2.42,.2,1.12);                  // دامن
+ PART(7,BX(),roofm,0,1.45,0,2.3,.1,1);                   // سقف
+ PART(7,BX(),glass,1.21,.85,0,.04,.55,.86);              // شیشه‌ی جلو
+ PART(7,BX(),dark,1.21,.5,.35,.04,.6,.24);               // در
+ for(const x of[-.8,.8])for(const z of[-.55,.55]){
+  PART(7,CY(1,1,16),tire,x,.25,z,.25,.22,.25,Math.PI/2,0,0);
+  PART(7,CY(1,1,12),hub,x,.25,z,.12,.24,.12,Math.PI/2,0,0);
+ }
+ for(const z of[-.38,.38])PART(7,BX(),lamp,1.21,.6,z,.03,.12,.2);
+}
+{ // 8 خونه
+ const wall=M('plain',0xf3e9d2),roof=M('plain',0xa63d2a),door=M('plain',0x6b3e1f),
+ win=M('glass',0x3d7ea6,1,1),chim=M('plain',0x8b4a3a),trim=M('plain',0xffffff);
+ PART(8,BX(),wall,0,.6,0,1.5,1.2,1.5);
+ PART(8,PYR(),roof,0,1.5,0,1.3,.6,1.3,0,Math.PI/4,0);    // سقف هرمی
+ PART(8,BX(),trim,0,1.2,0,1.52,.04,1.52);                 // لبه‌ی بام
+ PART(8,BX(),door,0,.38,.76,.36,.76,.05);                 // در
+ PART(8,BX(),trim,0,.78,.76,.44,.04,.04);                 // قاب در
+ PART(8,BX(),win,-.42,.7,.76,.3,.3,.04);                  // پنجره‌ی جلو
+ PART(8,BX(),win,.42,.7,.76,.3,.3,.04);
+ PART(8,BX(),win,.76,.7,-.3,.04,.3,.3);                   // پنجره‌ی کناری
+ PART(8,BX(),chim,.45,1.75,-.3,.22,.8,.22);               // دودکش
+}
+{ // 9 مغازه
+ const body=M('plain',0xd9a441),glass=M('glass',0x3d7ea6,2,1),awn=M('awn',0xd33a3a,3,1),
+ sign=M('plain',0x2a2a2a),lightm=M('plain',0xfff3c4);
+ PART(9,BX(),body,0,.8,0,1.8,1.6,1.8);
+ PART(9,BX(),glass,0,.55,.905,1.5,.8,.05);                // ویترین
+ PART(9,BX(),awn,0,1.38,1.0,1.95,.08,.6,.35,0,0);         // سایبون شیب‌دار
+ PART(9,BX(),sign,0,1.72,.91,1.5,.26,.04);                // تابلو
+ for(const x of[-.6,.6])PART(9,BX(),lightm,x,1.45,.905,.12,.06,.04);
+}
+{ // 10 ساختمون (بلند)
+ const body=M('facade',0x6b86a8,1,1.5),roofm=M('plain',0x4b5563),ac=M('plain',0xbfc5cc);
+ PART(10,BX(),body,0,1.5,0,1.7,3,1.7);
+ PART(10,BX(),roofm,0,3.07,0,1.8,.14,1.8);
+ PART(10,BX(),ac,.45,3.25,-.3,.3,.25,.3);
+ PART(10,BX(),ac,-.4,3.2,.35,.25,.22,.25);
+}
+{ // 11 کارخونه
+ const wall=M('vribs',0x8a8d91,4,1),roofm=M('plain',0x5b5f66),chimc=M('plain',0x6b4f3a),cap=M('plain',0xdfe3ea),
+ win=M('glass',0x7fa7bf,3,1),stripe=M('plain',0xf2c230);
+ PART(11,BX(),wall,0,.55,0,1.9,1.1,1.5);
+ PART(11,BX(),roofm,0,1.15,0,1.95,.1,1.55);
+ PART(11,BX(),win,0,.55,.76,1.2,.5,.04);
+ PART(11,BX(),stripe,0,.1,.76,1.9,.08,.04);
+ for(const x of[.55,.05]){
+  PART(11,CY(1,1,16),chimc,x,1.5,-.35,.2,1.8,.2);
+  PART(11,CY(1,1,16),cap,x,2.42,-.35,.24,.1,.24);
+ }
+}
+{ // 12 مجتمع تجاری
+ const glass=M('glass',0x3d7ea6,2,1),base=M('plain',0xe8d8c4),band=M('plain',0xf7f7f7),red=M('plain',0xd94f4f);
+ PART(12,BX(),base,0,.06,0,2.0,.12,2.0);
+ PART(12,BX(),glass,0,.6,0,1.9,1.1,1.9);
+ PART(12,BX(),band,0,1.25,0,1.96,.12,1.96);
+ PART(12,BX(),red,0,1.42,.97,1.2,.22,.06);
+}
+{ // 13 برج
+ const steel=M('hbands',0xd94f4f,1,4),conc=M('plain',0xb9bec6),ball=M('plain',0xf5f5f5),ant=M('plain',0x555a60);
+ PART(13,CY(.9,1,16),conc,0,.4,0,1,.8,1);
+ PART(13,CY(.25,.85,14),steel,0,2.1,0,1,4.2,1);
+ PART(13,SPH(16),ball,0,3.35,0,.5,.45,.5);
+ PART(13,CY(.06,.06,8),ant,0,4.6,0,1,1.2,1);
+}
+{ // 14 استادیوم
+ const seats=M('seats',0xd0d4da,4,1,THREE.DoubleSide),roofm=M('plain',0xdfe3ea,1,1,THREE.DoubleSide),
+ field=M('plain',0x3f9b6a),line=M('plain',0xffffff),base=M('plain',0x9aa3ad),pylon=M('plain',0x6b7480),lampm=M('plain',0xfff7d6);
+ PART(14,CY(1.02,1.02,32),base,0,.04,0,1,.08,1);
+ PART(14,CY(1,1,32,true),seats,0,.55,0,1,1.1,1);          // جایگاه‌ها
+ PART(14,CY(1.04,1.04,32,true),roofm,0,1.12,0,1,.1,1);    // لبه‌ی بالا
+ PART(14,CY(.72,.72,32),field,0,.2,0,1,.04,1);            // زمین
+ PART(14,TOR(.03,40),line,0,.24,0,.72,.72,.72,Math.PI/2); // خط زمین
+ for(const x of[-.85,.85])for(const z of[-.85,.85]){
+  PART(14,CY(1,1,8),pylon,x,.8,z,.05,1.6,.05);
+  PART(14,BX(),lampm,x,1.7,z,.22,.1,.22);
+ }
+}
+{ // 15 کاخ (خیلی بزرگ، اختیاری)
+ const stone=M('plain',0xe9e1cf),stone2=M('plain',0xd9cfb6),roofm=M('plain',0x8c4a3a),gold=M('plain',0xd4af37),
+ col=M('plain',0xf6f1e4),grass=M('plain',0x4c9644);
+ PART(15,BX(),grass,0,.02,0,1.6,.04,1.2);                 // زمین باغ
+ PART(15,BX(),stone,0,.3,0,1.6,.6,1.2);                    // سکو
+ PART(15,BX(),stone2,0,.9,0,1.2,.6,.8);                    // سالن اصلی
+ PART(15,BX(),roofm,0,1.3,0,1.3,.2,.9);                    // پشت‌بام
+ PART(15,SPH(16),gold,0,1.4,0,.5,.45,.5);                  // گنبد
+ for(const x of[-.6,-.3,0,.3,.6])PART(15,CY(1,1,12),col,x,.9,.55,.06,.6,.06); // ستون‌ها
+}
+
+{ // 16 فواره
+ const stone=M('plain',0xd9d4c7),water=M('plain',0x4fb3e8),spray=M('plain',0xcfeefe);
+ PART(16,CY(1,1,24),stone,0,.25,0,1,.5,1);      // حوضچه
+ PART(16,CY(.88,.88,24),water,0,.44,0,1,.1,1);  // آب حوضچه
+ PART(16,CY(.14,.22,10),stone,0,.6,0,1,1.6,1);  // ستون وسط
+ PART(16,SPH(12),spray,0,1.3,0,.36,.32,.36);     // آب بالای فواره
+}
+
+// هر قالب یک نمونه‌ی واقعی (برای شی‌های در حال افتادن توی چاله)
+const proto=SZ.map((_,t)=>{const g=new THREE.Group();TP[t].forEach(p=>g.add(new THREE.Mesh(p.geo,p.mat)));return g});
+const ZERO=new THREE.Matrix4().makeScale(0,0,0);
+
+// ---------- شبکه‌ی فضایی برای جلوگیری از همپوشانی
+const cellKey=(x,y)=>Math.floor(x/500)+','+Math.floor(y/500);
+function free(x,y,r){
+ const cx=Math.floor(x/500),cy=Math.floor(y/500);
+ for(let i=cx-2;i<=cx+2;i++)for(let j=cy-2;j<=cy+2;j++){
+  const arr=grid.get(i+','+j);if(!arr)continue;
+  for(const o of arr)if(Math.hypot(o.x-x,o.y-y)<o.r+r)return false;
+ }
+ return true;
+}
+// گذاشتن یک شی؛ اگه جا نباشه false برمی‌گردونه
+function put(t,x,y,ry=0,col=pick(CARS),force=false){
+ if(x<0||y<0||x>W||y>W)return false;
+ const r=SZ[t]*.9;
+ if(!force&&!free(x,y,r))return false;
+ const o={t,s:SZ[t],x,y,ry,r,m:SZ[t]*SZ[t],col,bx:x,by:y,tx:0,tz:0,pulled:false};
+ objs.push(o);
+ const k=cellKey(x,y);
+ if(!grid.has(k))grid.set(k,[]);
+ grid.get(k).push(o);
+ totalM+=o.m;cnt[t]=(cnt[t]||0)+1;
+ return true;
+}
+
+// ---------- طرح شهر
+function genBlocks(){
+ const C=W/2;blocks=[];
+ for(let bx=0;bx<NB;bx++){blocks[bx]=[];for(let by=0;by<NB;by++){
+  const x0=bx*P+RW,y0=by*P+RW,cx=x0+BS/2,cy=y0+BS/2,d=Math.hypot(cx-C,cy-C),q=Math.random();
+  let type;
+  if(d<3600*SC)type=q<.7?'down':q<.85?'park':'mall';          // مرکز شهر: برج‌ها و پاساژ
+  else if(d<7200*SC)type=q<.5?'mix':q<.85?'res':'park';        // میانه: مغازه و خونه
+  else if(d<10000*SC)type=q<.7?'res':q<.85?'mix':'park';        // حاشیه: خونه و پارک
+  else type=q<.4?'ind':'res';                               // دور: کارخونه و خونه
+  blocks[bx][by]={type,x0,y0,cx,cy};
+ }}
+ for(const [bx,by] of [[2,16],[16,2],[16,16],[0,10],[18,8]])blocks[bx][by].type='park';
+ for(const [bx,by] of [[6,32],[32,6]])blocks[bx][by].type='airport';
+}
+const at=(b,ox,oy,t,ry=yaw())=>put(t,b.x0+ox,b.y0+oy,ry);
+function fillBlock(b){
+ const ty=b.type;
+ if(ty==='down'){ // مرکز شهر: ساختمون و مغازه‌ی فشرده، درخت کنار خیابون
+  for(const ox of[160,480,800])for(const oy of[160,480,800]){
+   if(Math.random()<.85)at(b,ox,oy,Math.random()<.6?10:9,Math.random()<.5?0:Math.PI/2);
+  }
+  for(const q of[120,400,680,880])if(Math.random()<.5)at(b,q,40,5,0);
+ }else if(ty==='mix'){
+  for(const ox of[160,480,800])for(const oy of[160,480,800]){
+   const q=Math.random();
+   if(q<.4)at(b,ox,oy,9);else if(q<.6)at(b,ox,oy,10);else if(q<.85)at(b,ox,oy,8);
+  }
+ }else if(ty==='res'){ // خونه‌ها توی حیاط‌های سبز
+  for(const ox of[160,480,800])for(const oy of[160,480,800]){
+   if(Math.random()<.75){
+    at(b,ox,oy,8);
+    if(Math.random()<.7)at(b,ox+(Math.random()<.5?-110:110),oy+(Math.random()<.5?-110:110),5);
+   }
+  }
+ }else if(ty==='park'){ // برج وسط پارک، درخت و نیمکت دور تا دور
+  at(b,480,480,13,0);
+  for(let k=0;k<8;k++){const a=k*Math.PI/4;at(b,480+420*Math.cos(a),480+420*Math.sin(a),5,0)}
+  for(let k=0;k<8;k++){const a=k*Math.PI/4+Math.PI/8;at(b,480+380*Math.cos(a),480+380*Math.sin(a),4,0)}
+ }else if(ty==='mall'){ // پاساژ وسط بلوک و ماشین‌های پارکینگ
+  at(b,480,480,12,0);
+  for(const ox of[200,480,760])for(const oy of[110,850])if(Math.random()<.8)put(6,b.x0+ox,b.y0+oy,0);
+  for(const ox of[110,850])for(const oy of[200,480,760])if(Math.random()<.5)put(6,b.x0+ox,b.y0+oy,Math.PI/2);
+ }else if(ty==='airport'){ // فرودگاه: ترمینال، پارکینگ جلوش و درخت
+  at(b,480,250,12,0);
+  for(let ox=160;ox<=800;ox+=140)if(Math.random()<.85)put(6,b.x0+ox,b.y0+780,0);
+  for(let ox=160;ox<=800;ox+=140)if(Math.random()<.5)put(6,b.x0+ox,b.y0+880,0);
+  at(b,90,90,5,0);at(b,870,90,5,0);at(b,90,500,5,0);at(b,870,500,5,0);
+ }else if(ty==='ind'){ // کارخونه‌ها و پارکینگ
+  at(b,240,480,11,0);at(b,720,480,11,0);
+  for(const ox of[200,400,600,760]){if(Math.random()<.6)at(b,ox,110,6,0);if(Math.random()<.5)at(b,ox,850,6,0)}
+ }
+}
+// پارک شروع: فواره‌ی وسط و کلی چیز کوچیک برای بلعیدن سریع
+function fillStartPark(b){
+ at(b,480,480,16,0);
+ for(let i=0;i<70;i++){
+  const q=Math.random(),t=q<.25?5:q<.55?4:q<.8?3:q<.9?1:0;
+  at(b,rnd(30,BS-30),rnd(30,BS-30),t,yaw());
+ }
+}
+// اشیای کوچیک‌تر پخش‌شده توی بلوک (برای شروع بازی)
+function extras(b,list){
+ for(const [t,n] of list)for(let i=0;i<n;i++)for(let a=0;a<12;a++){
+  if(at(b,rnd(20,BS-20),rnd(20,BS-20),t,yaw()))break;
+ }
+}
+// ماشین‌های خیابون: همه حرکت می‌کنن؛ هر جهت لاین خودش رو داره
+let carSeq=0;
+function roadCar(t,x,y,ax,dir){
+ const ry=ax==='x'?(dir>0?0:Math.PI):(dir>0?-Math.PI/2:Math.PI/2);
+ if(!put(t,x,y,ry))return;
+ const o=objs[objs.length-1];
+ o.ax=ax;o.dir=dir;o.lane=ax==='x'?y:x;o.id=carSeq++;
+ o.v0=rnd(60,120);o.cv=o.v0*rnd(.6,1);o.v=dir*o.cv;
+ movers.push(o);
+}
+function fillRoads(){
+ for(let i=0;i<NB;i++)for(const dir of[1,-1]){
+  const lane=i*P+(dir>0?180:60);
+  for(let k=0;k<9;k++)roadCar(Math.random()<.15?7:6,rnd(0,W),lane,'x',dir);  // افقی
+  for(let k=0;k<9;k++)roadCar(Math.random()<.15?7:6,lane,rnd(0,W),'y',dir);  // عمودی
+ }
+}
+function genCity(){
+ objs=[];grid=new Map();cnt=[];totalM=0;movers=[];
+ genBlocks();
+ blocks[START_BX][START_BY].type='park';
+ for(const [t,x,y] of FIXED)put(t,x,y,0,CARS[0],true);
+ for(let bx=0;bx<NB;bx++)for(let by=0;by<NB;by++){const b=blocks[bx][by];if(bx===START_BX&&by===START_BY)fillStartPark(b);else fillBlock(b);extras(b,EXTRA[b.type]||[])}
+ // درخت و نیمکت کنار خیابون‌ها برای بلوک‌های مسکونی
+ fillRoads();
+}
+
+// رسم زمین (نقشه‌ی شهر)
+function drawGround(){
+ const k=GS/W,g=gctx,S=GS/4096,COL={down:'#b9b5ac',mix:'#aeaaa1',mall:'#6d7077',ind:'#8f8a80',res:'#6dbb5b',park:'#4c9644',airport:'#696d74'};
+ // چمن با لکه‌های رنگی تصادفی
+ g.fillStyle='#5aa84a';g.fillRect(0,0,GS,GS);
+ for(let bx=0;bx<NB;bx++)for(let by=0;by<NB;by++){
+  const b=blocks[bx][by],x=b.x0*k,y=b.y0*k,s=BS*k,w=40*k;
+  g.fillStyle='#d4d0c6';g.fillRect(x,y,s,s);             // پیاده‌رو
+  g.fillStyle=COL[b.type];g.fillRect(x+w,y+w,s-2*w,s-2*w);
+  if(b.type==='park'){ // مسیر پیاده‌روی پارک و گل‌های پراکنده
+   g.strokeStyle='#d9cfb0';g.lineWidth=22*k;
+   g.beginPath();
+   g.moveTo(x+w,y+w);g.lineTo(x+s/2,y+s/2);g.lineTo(x+s-w,y+w);
+   g.moveTo(x+s/2,y+s/2);g.lineTo(x+w,y+s-w);g.moveTo(x+s/2,y+s/2);g.lineTo(x+s-w,y+s-w);
+   g.stroke();
+  }
+  if(b.type==='airport'){ // باند فرودگاه با خط‌های سفیدش
+   g.fillStyle='#3a3d44';g.fillRect((b.x0+40)*k,(b.y0+600)*k,(BS-80)*k,70*k);
+   g.fillStyle='#f2f2f2';for(let q=70;q<BS-70;q+=60)g.fillRect((b.x0+q)*k,(b.y0+630)*k,28*k,6*k);
+  }
+ }
+ // خیابون‌ها
+ g.fillStyle='#3a3d43';
+ for(let i=0;i<NB;i++){g.fillRect(0,i*P*k,GS,RW*k);g.fillRect(i*P*k,0,RW*k,GS)}
+ // زبری آسفالت
+ for(let q=0;q<40000;q++){g.fillStyle=Math.random()<.5?'rgba(255,255,255,.035)':'rgba(0,0,0,.05)';g.fillRect(Math.random()*GS,Math.random()*GS,(1+Math.random()*2)*S,(1+Math.random()*2)*S)}
+ // خط لبه‌ی سفید ممتد کنار جاده
+ g.setLineDash([]);g.strokeStyle='#e6e6e6';g.lineWidth=3*S;
+ g.beginPath();   // فقط بین چهارراه‌ها، تا خطوط از روی تقاطع رد نشن
+ for(let i=0;i<NB;i++)for(const off of[8,RW-8]){
+  const a=(i*P+off)*k;
+  for(let j=0;j<NB;j++){const x0=(j*P+RW)*k,x1=((j+1)*P)*k;g.moveTo(x0,a);g.lineTo(x1,a);g.moveTo(a,x0);g.lineTo(a,x1)}
+ }
+ g.stroke();
+ // خط وسط خیابون‌ها (خط‌چین)
+ g.setLineDash([12*S,18*S]);g.strokeStyle='#f2f2f2';g.lineWidth=2.5*S;
+ g.beginPath();
+ for(let i=0;i<NB;i++){const c=(i*P+RW/2)*k;
+  for(let j=0;j<NB;j++){const x0=(j*P+RW)*k,x1=((j+1)*P)*k;g.moveTo(x0,c);g.lineTo(x1,c);g.moveTo(c,x0);g.lineTo(c,x1)}
+ }
+ g.stroke();
+ g.setLineDash([]);
+ gTex.needsUpdate=true;
+}
+
+// ---------- InstancedMesh: هر قطعه‌ی هر نوع یک بار رندر می‌شه
+function buildInstances(){
+ const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),ps=new THREE.Vector3(),eu=new THREE.Euler(),col=new THREE.Color();
+ const per=SZ.map(()=>Array.from({length:NR},()=>[]));
+ const movPer=SZ.map(()=>[]);
+ objs.forEach(o=>{
+  if(o.ax){o.reg=-1;o.idx=-1;movPer[o.t].push(o);return}
+  o.reg=regOf(o);o.idx=per[o.t][o.reg].length;per[o.t][o.reg].push(o);
+ });
+ regIM=Array.from({length:NR},()=>[]);regVis=new Array(NR).fill(true);
+ instFar=SZ.map(()=>new Array(NR).fill(null));
+ inst=SZ.map((_,t)=>per[t].map((list,r)=>{
+  if(!list.length)return null;
+  const fade=FADE_T.includes(t),px=PROXY[t];
+  const fim=new THREE.InstancedMesh(px.geo,px.mat,list.length);
+  list.forEach((o,i)=>{q.setFromEuler(eu.set(0,o.ry,0));m4.compose(ps.set(o.x,0,o.y),q,sc.set(o.s,o.s,o.s));fim.setMatrixAt(i,m4);if(px.paint)fim.setColorAt(i,col.setHex(o.col))});
+  fim.instanceMatrix.needsUpdate=true;if(fim.instanceColor)fim.instanceColor.needsUpdate=true;
+  fim.frustumCulled=false;fim.visible=false;scene.add(fim);instFar[t][r]=fim;
+  return TP[t].map(part=>{
+   const geo=part.geo.clone();
+   if(fade)geo.setAttribute('aAlpha',new THREE.InstancedBufferAttribute(new Float32Array(list.length).fill(1),1));
+   const im=new THREE.InstancedMesh(geo,fade?fadeMat(part.mat):part.mat,list.length);
+   list.forEach((o,i)=>{
+    q.setFromEuler(eu.set(0,o.ry,0));
+    m4.compose(ps.set(o.x,0,o.y),q,sc.set(o.s,o.s,o.s));
+    im.setMatrixAt(i,m4);
+    if(part.mat===PAINT)im.setColorAt(i,col.setHex(o.col));
+   });
+   im.instanceMatrix.needsUpdate=true;
+   if(im.instanceColor)im.instanceColor.needsUpdate=true;
+   im.frustumCulled=false;scene.add(im);regIM[r].push(im);return im;
+  });
+ }));
+ // ماشین‌های در حال حرکت: هر فریم فقط اونایی که دیده می‌شن توی بافر نوشته می‌شن
+ poolIM=[];POOL=SZ.map(()=>null);POOLF=SZ.map(()=>null);
+ for(const t of[6,7]){
+  const list=movPer[t];if(!list.length)continue;
+  POOL[t]=TP[t].map(part=>{
+   const im=new THREE.InstancedMesh(part.geo.clone(),part.mat,list.length);
+   im.userData.paint=part.mat===PAINT;
+   if(im.userData.paint)im.setColorAt(0,col.setHex(0xffffff));
+   im.frustumCulled=false;scene.add(im);poolIM.push(im);return im;
+  });
+  const px=PROXY[t];POOLF[t]=new THREE.InstancedMesh(px.geo,px.mat,list.length);
+  if(px.paint)POOLF[t].setColorAt(0,col.setHex(0xffffff));
+  POOLF[t].frustumCulled=false;scene.add(POOLF[t]);poolIM.push(POOLF[t]);
+ }
+ bl=objs.filter(o=>FADE_T.includes(o.t)&&!o.ax);
+ bl.forEach(o=>{o.fa=1;o.fv=1});
+}
+const mvM=new THREE.Matrix4(),mvQ=new THREE.Quaternion(),mvP=new THREE.Vector3(),mvS=new THREE.Vector3(),mvE=new THREE.Euler();
+function setInstMatrix(o){
+ const arr=inst[o.t]&&inst[o.t][o.reg];if(!arr)return;
+ mvQ.setFromEuler(mvE.set(o.tx||0,o.ry,o.tz||0));
+ mvM.compose(mvP.set(o.x,0,o.y),mvQ,mvS.set(o.s,o.s,o.s));
+ arr.forEach(im=>im.setMatrixAt(o.idx,mvM));
+ const fim=instFar[o.t]&&instFar[o.t][o.reg];if(fim)fim.setMatrixAt(o.idx,mvM);
+ dirtyT.add(o.t);
+}
+// پنهان کردن نمونه‌ی بلعیده‌شده
+function hideInst(o){const arr=inst[o.t]&&inst[o.t][o.reg];if(!arr)return;arr.forEach(im=>im.setMatrixAt(o.idx,ZERO));const fim=instFar[o.t]&&instFar[o.t][o.reg];if(fim)fim.setMatrixAt(o.idx,ZERO);dirtyT.add(o.t)}
+// شروع افتادن: یک کپی از قالب که توی چاله فرو می‌ره
+function startFall(o){
+ hideInst(o);o.gone=true;
+ const g=proto[o.t].clone();
+ g.traverse(c=>{if(c.isMesh&&c.material===PAINT)c.material=paintMat(o.col)});
+ g.position.set(o.x,0,o.y);g.rotation.y=o.ry;g.scale.setScalar(o.s);
+ scene.add(g);o.g=g;o.f=0;fall.push(o);
+}
+
+function init(){
+ inst.forEach(ta=>ta&&ta.forEach(arr=>arr&&arr.forEach(im=>scene.remove(im))));inst=[];
+ poolIM.forEach(im=>scene.remove(im));poolIM=[];
+ instFar.forEach(ta=>ta.forEach(im=>im&&scene.remove(im)));instFar=[];
+ if(fall)fall.forEach(o=>scene.remove(o.g));
+ if(pops)pops.forEach(p=>p.el.remove());
+ fall=[];pops=[];eaten=0;score=0;time=0;won=false;eatenN=0;victoryShown=false;celebT=0;celebrated=false;celebAcc=0;pulse=0;bump=0;shakeT=0;particles.forEach(p=>{p.active=false;p.m.visible=false});rings.forEach(r=>{r.active=false;r.m.visible=false});
+ finaleT=-1;$('wT').textContent=WT0;$('wS').textContent=WS0;$('wKeep').style.display='';
+ genCity();
+ buildInstances();
+ drawGround();
+ h={x:blocks[START_BX][START_BY].cx,y:blocks[START_BX][START_BY].cy,r:R0,dr:R0};ck=260;
+ u=SZ.map(s=>s<=R0*.8);
+}
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function toast(s){const e=$('toast');e.textContent=s;e.style.opacity=1;tt=2.6}
+function grow(o){
+ eaten+=o.m;eatenN++;h.r=Math.sqrt(R0*R0+eaten*G);const p=Math.round(o.m/10);score+=p;
+ const el=document.createElement('div');el.className='pop';el.textContent='+'+p;document.body.appendChild(el);let ax=(o.sx??o.x)-h.x,ay=(o.sy??o.y)-h.y,al=Math.hypot(ax,ay);
+  if(al<1){const a=Math.random()*Math.PI*2;ax=Math.cos(a);ay=Math.sin(a);al=1}
+  const ux=ax/al,uy=ay/al;
+  pops.push({x:h.x+ux*h.dr*.7,y:h.y+uy*h.dr*.7,vx:ux*90,vy:uy*90,t:0,el});
+ cnt[o.t]--;
+ pulse=Math.min(1,pulse+.45);
+ impact(o);
+ SZ.forEach((s,t)=>{if(!u[t]&&s<=h.r*.8){u[t]=true;toast('✨ You can now eat '+N[t]+' '+E[t]+'!');spawnRing(h.x,h.y,h.dr,h.dr*3.2,0xfef08a,.7);flashScreen(.3);shakeT=.4;shakeM=12}});
+ if((cnt[14]||0)===0&&!victoryShown){
+  victoryShown=true;won=true;
+  $('wScore').textContent=faD(score);$('wEaten').textContent=faD(eatenN);$('wTime').textContent=faD(fmt(time));
+  $('win').classList.remove('hidden');
+ }
+}
+// کشیدن اجسام کوچک‌تر از چاله به سمت مرکز و بلعیدنشون وقتی به مرکز برسن
+function pullAndEat(dt){
+ const R=h.r,lim=R*1.6;
+ for(let i=0;i<objs.length;i++){
+  const o=objs[i];
+  if(o.gone||o.s>R*.8){o.pulled=false;continue}
+  const dx=h.x-o.x;if(dx>lim||dx<-lim){o.pulled=false;continue}
+  const dy=h.y-o.y;if(dy>lim||dy<-lim){o.pulled=false;continue}
+  const d=Math.hypot(dx,dy);
+  if(d>lim){o.pulled=false;continue}
+  if(d<=R*.5){startFall(o);grow(o);continue}
+  if(o.sx===undefined){o.sx=o.x;o.sy=o.y}
+  o.pulled=true;
+  const m=Math.min(1,(520+R*2)*dt/d);
+  o.x+=dx*m;o.y+=dy*m;o.bx=o.x;o.by=o.y;
+  setInstMatrix(o);
+ }
+}
+function step(dt){
+ const vw=innerWidth,vh=innerHeight;
+ let dx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),dy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+ if(ptr.stick){const ax=ptr.x-ptr.ax,ay=ptr.y-ptr.ay,l=Math.hypot(ax,ay);if(l>6){const k=Math.min(1,l/STICK_R);dx=ax/l*k;dy=ay/l*k}}
+ else if(ptr.on){const ax=ptr.x-vw/2,ay=ptr.y-vh/2,l=Math.hypot(ax,ay);if(l>8){const k=Math.min(1,l/120);dx=ax/l*k;dy=ay/l*k}}
+ const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}
+ const sp=Math.min(480+h.dr*2,260+h.dr*2.2);
+ h.x=Math.max(0,Math.min(W,h.x+dx*sp*dt));h.y=Math.max(0,Math.min(W,h.y+dy*sp*dt));
+ h.dr+=(h.r-h.dr)*Math.min(1,dt*6);
+ for(let i=movers.length-1;i>=0;i--)if(movers[i].gone)movers.splice(i,1);
+ trafficStep(dt);
+ for(const o of movers){o.x=o.bx;o.y=o.by}
+ pullAndEat(dt);
+ for(let i=fall.length-1;i>=0;i--){const o=fall[i],g=o.g;o.f+=dt*1.8;const k=Math.min(1,dt*5);
+  o.x+=(h.x-o.x)*k;o.y+=(h.y-o.y)*k;g.position.set(o.x,-o.f*o.s*2,o.y);g.rotation.z+=dt*2;g.scale.setScalar(o.s*(1-o.f*.6));
+  if(o.f>=1){scene.remove(g);fall.splice(i,1)}}
+ for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.t+=dt;if(p.t>.9){p.el.remove();pops.splice(i,1)}}
+ if(tt>0){tt-=dt;if(tt<=0)$('toast').style.opacity=0}
+}
+
+// ---------- مینی‌مپ (بزرگ‌تر، با خیابون‌ها و دایره‌ی چاله)
+// ---------- ناحیه‌بندی نقشه: فقط ناحیه‌های نزدیک به چاله رندر می‌شن (ماشین‌های در حال حرکت همیشه دیده می‌شن)
+const RG=8,NR=RG*RG,RS=W/RG,SLOT_MOVER=NR;
+let regIM=[],regVis=[];
+const regOf=o=>{if(o.ax)return SLOT_MOVER;const i=Math.min(RG-1,Math.max(0,Math.floor(o.x/RS))),j=Math.min(RG-1,Math.max(0,Math.floor(o.y/RS)));return i*RG+j};
+function flushInst(){dirtyT.forEach(t=>{inst[t]&&inst[t].forEach(arr=>arr&&arr.forEach(im=>im.instanceMatrix.needsUpdate=true));instFar[t]&&instFar[t].forEach(im=>{if(im)im.instanceMatrix.needsUpdate=true})});dirtyT.clear()}
+function cullRegions(){
+ const fogFar=scene.fog.far*1.05+60;
+ for(let r=0;r<NR;r++){
+  const i=Math.floor(r/RG),j=r%RG,x0=i*RS,z0=j*RS;
+  const dx=Math.max(x0-h.x,0,h.x-(x0+RS)),dz=Math.max(z0-h.y,0,h.y-(z0+RS));
+  const d=Math.hypot(dx,dz),vis=d<fogFar;
+  for(let t=0;t<SZ.length;t++){
+   const near=d<SZ[t]*LOD_K;
+   const full=inst[t]&&inst[t][r],far=instFar[t]&&instFar[t][r];
+   if(full)full.forEach(im=>im.visible=vis&&near);
+   if(far)far.visible=vis&&!near;
+  }
+ }
+}
+// ---------- شفاف شدن ساختمون‌هایی که جلوی چاله هستن (dither، بدون مشکل مرتب‌سازی)
+const FADE_T=[8,9,10,11,12,13,14,15],FADE_MIN=.1;
+const BTOP=[0,0,0,0,0,0,0,0,2.2,2.3,3.2,2.6,1.5,4.8,1.9,2,0];
+const fadeCache=new Map();
+function fadeMat(m){
+ if(fadeCache.has(m))return fadeCache.get(m);
+ const c=m.clone();
+ c.customProgramCacheKey=()=>'bfade';
+ c.onBeforeCompile=sh=>{
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aAlpha;\nvarying float vFade;').replace('#include <begin_vertex>','#include <begin_vertex>\nvFade=aAlpha;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFade;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)>vFade)discard;');
+ };
+ fadeCache.set(m,c);return c;
+}
+function setFade(o,v){const arr=inst[o.t]&&inst[o.t][o.reg];if(!arr)return;arr.forEach(im=>{im.geometry.attributes.aAlpha.array[o.idx]=v})}
+function fadeUpdate(dt){
+ const camZ=h.y+ck*.6,camH=ck*.85,span=ck*.6,lat=h.dr*.5,k=Math.min(1,dt*8),touched=new Set();
+ for(const o of bl){
+  if(o.gone)continue;
+  const rB=o.s;
+  let target=1;
+  if(Math.abs(o.x-h.x)<rB+lat&&o.y>h.y-rB*.5&&o.y<camZ+rB){
+   if(camH*(o.y-h.y)/span<o.s*BTOP[o.t])target=FADE_MIN;
+  }
+  o.fa+=(target-o.fa)*k;
+  if(Math.abs(o.fa-o.fv)>.01){o.fv=o.fa;setFade(o,o.fa);touched.add(o.t)}
+ }
+ touched.forEach(t=>inst[t].forEach(arr=>arr&&arr.forEach(im=>im.geometry.attributes.aAlpha.needsUpdate=true)));
+}
+// ---------- تنظیم خودکار کیفیت: اگه fps پایین بیاد، پیکسل‌ریشو کم می‌شه (حداکثر تا ۲۰٪ کمتر از مقدار اولیه)
+let prCur=Math.min(devicePixelRatio||1,MOBILE?1.25:1.5),prMax=prCur,prMin=prCur*.8,fpsAvg=60,slowT=0,fastT=0,fpsT=0;
+function adaptPR(raw){
+ if(raw>.5)return;
+ fpsAvg+=(1/raw-fpsAvg)*.05;
+ fpsT+=raw;if(fpsT>.3){fpsT=0;$('fps').textContent='FPS : '+Math.round(fpsAvg);const pc=Math.min(100,totalM?eaten/totalM*100:0);$('pct').textContent=(pc<10?pc.toFixed(3):pc.toFixed(2))+'%'}
+ if(fpsAvg<50){slowT+=raw;fastT=0;if(slowT>1.2&&prCur>prMin){prCur=Math.max(prMin,prCur-.2);ren.setPixelRatio(prCur);rs();slowT=0}}
+ else if(fpsAvg>56){fastT+=raw;slowT=0;if(fastT>4&&prCur<prMax){prCur=Math.min(prMax,prCur+.2);ren.setPixelRatio(prCur);rs();fastT=0}}
+ else{slowT=0;fastT=0}
+}
+// ---------- ترافیک: IDM (فاصله‌ی امن با ماشین جلویی) + حق‌تقدم در چهارراه
+let poolIM=[],POOL=[];
+const CAR_T=1.2,CAR_S0=18,CAR_A=60,CAR_B=90,INT_H=120;
+const alongOf=o=>o.ax==='x'?o.bx:o.by;
+function intersectGap(o,cross){
+ const q=alongOf(o),half=o.s*1.15,s=o.dir;
+ const k=s>0?Math.floor((q-INT_H)/P)+1:Math.floor((q-INT_H)/P);
+ const C=((k*P+INT_H)%W+W)%W;
+ const dO=s>0?((C-q)%W+W)%W:((q-C)%W+W)%W;
+ const dE=dO-INT_H-half;
+ if(dE<0||dE>200)return null;
+ const jj=((k%NB)+NB)%NB;
+ const list=cross.get((o.ax==='x'?'y':'x')+'|'+jj);
+ if(!list)return null;
+ const Rc=Math.floor(o.lane/P)*P+INT_H;
+ for(const c of list){
+  const qc=alongOf(c);
+  const da=c.dir>0?((Rc-qc)%W+W)%W:((qc-Rc)%W+W)%W;
+  if(!(da<=200||da>=W-INT_H))continue;
+  const rk=da>=W-INT_H?-(W-da):da;
+  if(rk<dO||(rk===dO&&c.id<o.id))return dE;
+ }
+ return null;
+}
+function trafficStep(dt){
+ const lanes=new Map(),cross=new Map();
+ for(const o of movers){
+  if(o.gone)continue;
+  const lk=o.ax+'|'+o.lane+'|'+o.dir;if(!lanes.has(lk))lanes.set(lk,[]);lanes.get(lk).push(o);
+  const ck=o.ax+'|'+Math.floor(o.lane/P);if(!cross.has(ck))cross.set(ck,[]);cross.get(ck).push(o);
+ }
+ const live=[];
+ for(const b of lanes.values()){
+  const dir=b[0].dir,n=b.length;
+  b.sort((p,q)=>alongOf(p)-alongOf(q));
+  for(let i=0;i<n;i++){
+   const o=b[i];
+   let gap=Infinity,vL=0;
+   if(n>1){
+    const L=b[dir>0?(i+1)%n:(i-1+n)%n];
+    let ahead=dir>0?alongOf(L)-alongOf(o):alongOf(o)-alongOf(L);
+    ahead=((ahead%W)+W)%W;
+    gap=ahead-(o.s+L.s)*1.15;vL=L.cv;
+   }
+   const yg=intersectGap(o,cross);
+   if(yg!==null&&yg<gap){gap=yg;vL=0}
+   const v=o.cv,v0=o.v0;
+   const sStar=CAR_S0+Math.max(0,v*CAR_T+v*(v-vL)/(2*Math.sqrt(CAR_A*CAR_B)));
+   let acc=CAR_A*(1-Math.pow(v/v0,4));
+   if(gap!==Infinity)acc-=CAR_A*Math.pow(sStar/Math.max(gap,.5),2);
+   acc=Math.max(-CAR_B*4,Math.min(CAR_A,acc));
+   o.nv=Math.max(0,v+acc*dt);
+   live.push(o);
+  }
+ }
+ for(const o of live){
+  o.cv=o.nv;o.v=o.dir*o.cv;
+  let q=alongOf(o)+o.v*dt;q=((q%W)+W)%W;
+  if(o.ax==='x')o.bx=q;else o.by=q;
+ }
+}
+const colTmp=new THREE.Color();
+function carPoolUpdate(){
+ const fogFar=scene.fog.far*1.05+60,cN={6:0,7:0},cF={6:0,7:0};
+ for(const o of movers){
+  if(o.gone||!POOL[o.t])continue;
+  const d=Math.hypot(o.x-h.x,o.y-h.y);
+  if(d>fogFar)continue;
+  mvQ.setFromEuler(mvE.set(o.tx||0,o.ry,o.tz||0));
+  mvM.compose(mvP.set(o.x,0,o.y),mvQ,mvS.set(o.s,o.s,o.s));
+  if(d<o.s*LOD_K){
+   const idx=cN[o.t]++;
+   for(const im of POOL[o.t]){im.setMatrixAt(idx,mvM);if(im.userData.paint)im.setColorAt(idx,colTmp.setHex(o.col))}
+  }else{
+   const idx=cF[o.t]++,im=POOLF[o.t];
+   im.setMatrixAt(idx,mvM);if(PROXY[o.t].paint)im.setColorAt(idx,colTmp.setHex(o.col));
+  }
+ }
+ const commit=(im,n)=>{
+  im.count=n;im.instanceMatrix.updateRange.count=n*16;im.instanceMatrix.needsUpdate=true;
+  if(im.instanceColor){im.instanceColor.updateRange.count=n*3;im.instanceColor.needsUpdate=true}
+ };
+ for(const t of[6,7]){
+  if(POOL[t])for(const im of POOL[t])commit(im,cN[t]);
+  if(POOLF[t])commit(POOLF[t],cF[t]);
+ }
+}
+// ---------- LOD: از فاصله‌ی دور، هر نوع شی با یک جعبه‌ی ساده (هم‌اندازه با خودش و همرنگ بدنه) رندر می‌شه
+let instFar=[],POOLF=[];
+const LOD_K=45;   // اگه فاصله از s*LOD_K بیشتر باشه، شکل ساده‌شده
+function proxyFor(t){
+ const box=new THREE.Box3();let best=null,bestV=-1;
+ for(const p of TP[t]){
+  p.geo.computeBoundingBox();const b=p.geo.boundingBox;
+  const v=(b.max.x-b.min.x)*(b.max.y-b.min.y)*(b.max.z-b.min.z);
+  if(v>bestV){bestV=v;best=p}
+  box.union(b);
+ }
+ const sz=box.getSize(new THREE.Vector3()),ct=box.getCenter(new THREE.Vector3());
+ const geo=new THREE.BoxGeometry(Math.max(sz.x,.05),Math.max(sz.y,.05),Math.max(sz.z,.05)).translate(ct.x,ct.y,ct.z);
+ const paint=best.mat===PAINT;
+ return {geo,mat:new THREE.MeshLambertMaterial({color:paint?0xffffff:best.mat.color.getHex()}),paint};
+}
+const PROXY=SZ.map((_,t)=>proxyFor(t));
+// ---------- پایان بازی: وقتی همه‌ی آیتم‌ها بلعیده شد، چند ثانیه آتش‌بازی دور چاله، بعد صفحه‌ی پایانی
+let finaleT=-1;
+function showFinale(){
+ won=true;
+ $('wT').textContent='Nothing left!';
+ $('wS').textContent='Every object in the city, from flower pots to palaces, has fallen into the hole. Only one enormous black hole remains, with the whole city inside it.';
+ $('wScore').textContent=faD(score);$('wEaten').textContent=faD(eatenN);$('wTime').textContent=faD(fmt(time));
+ $('wKeep').style.display='none';
+ $('win').classList.remove('hidden');
+}
+function celebrate(dt){
+ if(!celebrated&&eatenN>0&&objs.length-eatenN<=0){
+  celebrated=true;celebT=5;celebAcc=0;finaleT=6.5;
+  flashScreen(.5);shakeT=.6;shakeM=10;
+  toast('🎉 Everything has been swallowed!');
+ }
+ if(finaleT>0){finaleT-=dt;if(finaleT<=0){finaleT=-1;showFinale()}}
+ if(celebT<=0)return;
+ celebT-=dt;celebAcc-=dt;
+ if(celebAcc<=0){
+  celebAcc=.18;
+  const a=Math.random()*Math.PI*2,d=h.dr*(1.2+Math.random()*2.5);
+  const cx=h.x+Math.cos(a)*d,cy=h.y+Math.sin(a)*d;
+  const col=[0xfef08a,0x38bdf8,0xf97316,0xa78bfa,0x4ade80][Math.floor(Math.random()*5)];
+  spawnRing(cx,cy,h.dr*.3,h.dr*1.5,col,.8);
+  spawnBurst(cx,cy,col,200);
+ }
+}
+const MS=220,mm=$('m').getContext('2d');
+function drawMini(){
+ const k=MS/W;
+ mm.fillStyle='#4c8f45';mm.fillRect(0,0,MS,MS);
+ mm.fillStyle='#3a3d43';
+ for(let i=0;i<NB;i++){mm.fillRect(0,i*P*k,MS,RW*k);mm.fillRect(i*P*k,0,RW*k,MS)}
+ for(const o of objs){
+  if(o.gone)continue;
+  mm.fillStyle=o.s<=h.r*.8?'#7CFC9A':((o.t===14||o.t===15)?'#ffd166':'#d0d0d0');
+  const d=o.s>=300?4:o.s>=100?2.5:1.5;
+  mm.fillRect(o.x*k-d/2,o.y*k-d/2,d,d);
+ }
+ mm.strokeStyle='#fff';mm.lineWidth=2;mm.beginPath();mm.arc(h.x*k,h.y*k,Math.max(3,h.r*k),0,7);mm.stroke();
+ mm.fillStyle='#fff';mm.beginPath();mm.arc(h.x*k,h.y*k,2.5,0,7);mm.fill();
+}
+
+const v3=new THREE.Vector3();
+function draw(dt){
+ ck+=((230+h.dr*7)-ck)*Math.min(1,dt*3);
+ const shk=shakeT>0?shakeM*(shakeT/.4):0;
+ cam.position.set(h.x+(Math.random()-.5)*shk,ck*.85,h.y+ck*.6+(Math.random()-.5)*shk);cam.lookAt(h.x,0,h.y);
+ cam.near=Math.max(10,ck*.05);cam.far=ck*9.6+400;cam.updateProjectionMatrix();
+ scene.fog.near=ck*2.2;scene.fog.far=ck*9;
+ updateHole(dt);
+ cullRegions();fadeUpdate(dt);flushInst();carPoolUpdate();celebrate(dt);
+ ren.render(scene,cam);
+ for(const p of pops){v3.set(p.x+p.vx*p.t,0,p.y+p.vy*p.t).project(cam);p.el.style.transform=`translate(${(v3.x+1)/2*innerWidth}px,${(1-v3.y)/2*innerHeight-p.t*60}px)`;p.el.style.opacity=1-p.t/.9}
+ if(frameN++%3===0){drawMini();
+ $('sz').textContent='📏 '+(h.r/10).toFixed(1)+' m';$('sc').textContent='⭐ '+score;$('tm').textContent='⏱️ '+fmt(time);
+ $('pb').style.width=Math.min(100,eaten/totalM*100).toFixed(1)+'%';
+ const t=u.indexOf(false),remain=objs.length-eatenN,stadEaten=(cnt[14]||0)<FIXED.filter(f=>f[0]===14).length;
+ const nxHTML=remain<=0?'✅ Nothing left to eat':stadEaten?'<span class="rd"><span class="cnt">'+remain+'</span> items left to eat</span>':(t<0?'🏟️ Find a stadium and eat it!':'Next target: '+E[t]+' '+N[t]+' — grow to '+(SZ[t]/8).toFixed(0)+' m');
+ if(nxHTML!==lastNx){lastNx=nxHTML;$('nx').innerHTML=nxHTML}}
+}
+let last=performance.now();
+function loop(n){const raw=Math.max(1e-3,(n-last)/1000),dt=Math.min(.05,raw);last=n;if(run&&!won){time+=dt;step(dt)}draw(dt);adaptPR(raw);requestAnimationFrame(loop)}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(k.startsWith('arrow'))e.preventDefault();
+});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+// ---------- ورودی: استیک (لمس و موس نگه‌داشته)؛ موس بدون کلیک هم دنبال‌کنه مثل قبل
+const stickEl=$('stick'),knobEl=stickEl.firstElementChild,STICK_R=70;
+let stickPid=null;
+function stickKnob(){const dx=ptr.x-ptr.ax,dy=ptr.y-ptr.ay,l=Math.hypot(dx,dy),sc=l>STICK_R?STICK_R/l:1;knobEl.style.transform=`translate(${dx*sc}px,${dy*sc}px)`}
+function stickEnd(e){if(e.pointerId!==stickPid)return;ptr.stick=false;stickPid=null;stickEl.style.display='none';if(e.pointerType!='mouse')ptr.on=false}
+addEventListener('pointermove',e=>{
+ if(e.pointerType=='mouse'||e.pointerId===stickPid){ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=true;if(ptr.stick)stickKnob()}
+});
+addEventListener('pointerdown',e=>{
+ if(!run||won||stickPid!==null||(e.target.closest&&e.target.closest('button')))return;
+ stickPid=e.pointerId;ptr.x=ptr.ax=e.clientX;ptr.y=ptr.ay=e.clientY;ptr.on=true;ptr.stick=true;
+ stickEl.style.left=e.clientX+'px';stickEl.style.top=e.clientY+'px';stickEl.style.display='block';stickKnob();
+});
+addEventListener('pointerup',stickEnd);
+addEventListener('pointercancel',stickEnd);
+document.addEventListener('mouseleave',()=>ptr.on=false);
+$('go').onclick=()=>{if(won)init();run=true;$('ov').style.display='none'};
+$('wKeep').onclick=()=>{$('win').classList.add('hidden');won=false};
+$('wNew').onclick=()=>{$('win').classList.add('hidden');init();run=true};
+init();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
