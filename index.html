@@ -219,12 +219,14 @@ function spawnRing(x,z,r0,r1,col,dur){
  r.active=true;r.t=0;r.dur=dur;r.r0=r0;r.r1=r1;r.m.material.color.setHex(col);r.m.position.set(x,.6,z);r.m.visible=true;
 }
 // ضربه‌ی لحظه‌ی بلعیدن: لرزش دوربین، پرتاب ذره، حلقه‌ی شوک و نبض سیاهچاله
+let lastImpactRingT=-1e9;
 function impact(o){
  const s=o.s;
  bump=Math.min(1,bump+.3+Math.min(.5,s/300));
  shakeT=.22+Math.min(.25,s/800);shakeM=Math.min(14,1+s*.05);
  spawnBurst(o.x,o.y,o.col,s);
- spawnRing(h.x,h.y,h.dr,h.dr*(1.5+Math.min(2,s/200)),s>=100?0xf59e0b:0x38bdf8,.42+Math.min(.25,s/800));
+ const nowT=performance.now();
+ if(nowT-lastImpactRingT>=50){lastImpactRingT=nowT;spawnRing(h.x,h.y,h.dr,h.dr*(1.5+Math.min(2,s/200)),s>=100?0xf59e0b:0x38bdf8,.42+Math.min(.25,s/800))}
  if(s>=150)flashScreen(.22);
 }
 function updateHole(dt){
